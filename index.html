@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja</title>
+
+<!-- EmailJS (envio de email automático) -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
+
+<style>
+  /* ====== CORES E FONTES: altera aqui ====== */
+  :root {
+    --fundo: #f7f6f3; --cartao: #ffffff; --texto: #1f2328; --texto-suave: #6b7078;
+    --proporcao-foto: 1 / 1;   /* forma do espaço da foto: 1 / 1 (quadrado), 4 / 3 (horizontal), 3 / 4 (vertical) */
+    --ajuste-foto: contain;    /* contain = mostra a foto inteira; cover = enche o espaço e corta as margens */
+    --destaque: #1f5f4a; --destaque-texto: #ffffff; --borda: #e2e0da; --raio: 10px;
+    --fonte: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--fonte); background: var(--fundo); color: var(--texto); line-height: 1.5; }
+  header { background: var(--cartao); border-bottom: 1px solid var(--borda); padding: 10px 16px;
+         display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; }
+  header h1 { grid-column: 2; font-size: 1.25rem; margin: 0; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #seta-voltar { grid-column: 1; justify-self: start; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -8px; color: var(--texto); border-radius: 50%; text-decoration: none; }
+  #seta-voltar[hidden] { display: none; }
+  #seta-voltar:hover, #seta-voltar:focus-visible { background: rgba(0,0,0,.06); }
+  .direita { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 10px; }
+  #btn-pesquisa { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; flex: none; }
+  #btn-pesquisa[aria-expanded="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+  #barra-pesquisa { position: sticky; top: var(--altura-header, 64px); z-index: 4; background: var(--cartao); border-bottom: 1px solid var(--borda); padding: 10px 16px; }
+  #barra-pesquisa[hidden] { display: none; }
+  #barra-pesquisa .caixa { max-width: 1100px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  #campo-pesquisa { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--borda); border-radius: 999px; font: inherit; background: var(--fundo); color: var(--texto); }
+  #limpar-pesquisa { width: 40px; height: 40px; padding: 0; border-radius: 50%; flex: none; }
+  button { font: inherit; cursor: pointer; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 10px 16px; }
+  button.principal { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+  .idiomas { display: flex; border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+  .idiomas button { border: 0; border-radius: 0; padding: 8px 12px; }
+  .idiomas button.ativo { background: var(--destaque); color: var(--destaque-texto); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #7fb3a1; outline-offset: 2px; }
+  #aviso-wechat { background: #fff3cd; color: #5c4400; padding: 10px 20px; font-size: .92rem; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  #aviso-wechat[hidden] { display: none; }
+  #aviso-wechat button { padding: 6px 12px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
+
+  #filtros { display: grid; gap: 10px; margin-bottom: 20px; }
+  .filtro-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filtro-linha[hidden] { display: none; }
+  .filtro-titulo { font-size: .9rem; color: var(--texto-suave); min-width: 3em; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 6px 14px; border-radius: 999px; }
+  .chip.ativo { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+  header h1 a { color: inherit; text-decoration: none; }
+  .intro { color: var(--texto-suave); margin-top: 0; }
+  .lista-categorias { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 24px; }
+  a.cat { display: flex; align-items: center; gap: 16px; padding: 12px 8px; border-bottom: 1px solid var(--borda); color: inherit; text-decoration: none; border-radius: var(--raio); }
+  a.cat:hover, a.cat:focus-visible { background: rgba(0,0,0,.04); }
+  .cat .miniatura { flex: none; width: 96px; height: 96px; background: #fff; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .cat .miniatura img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .cat .texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cat .titulo { font-size: 1.15rem; font-weight: 600; }
+  .cat .num { color: var(--texto-suave); font-weight: 400; margin-right: .5em; font-variant-numeric: tabular-nums; }
+  .cat .contagem { font-size: .88rem; color: var(--texto-suave); }
+  .barra-categoria { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; flex-wrap: wrap;position: sticky; top: var(--altura-header, 64px); z-index: 4; background: var(--fundo); padding: 10px 0;  }
+  .barra-categoria h2 { margin: 0; font-size: 1.3rem; }
+  a.voltar { padding: 8px 14px; border: 1px solid var(--destaque); border-radius: var(--raio); background: var(--destaque); color: var(--destaque-texto); text-decoration: none; }
+  .grelha { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+  .produto { background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; display: flex; flex-direction: column; }
+  .produto .foto { position: relative; aspect-ratio: var(--proporcao-foto); overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--texto-suave); font-size: .9rem; }
+  .produto .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: var(--ajuste-foto); display: block; }
+  .produto .info { padding: 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .produto h3 { margin: 0; font-size: 1.05rem; }
+  .produto p { margin: 0; color: var(--texto-suave); font-size: .92rem; flex: 1; }
+  .produto .preco { font-weight: 700; font-size: 1.1rem; }
+  .seletor { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 1.05rem; color: var(--texto-suave); }
+  .seletor .qtd { color: var(--texto); }
+  .seletor { margin-top: auto; justify-content: center; }   /* botões sempre ao fundo da caixa, centrados */
+
+  #fundo-painel { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; z-index: 10; }
+  #fundo-painel.aberto { display: block; }
+  #painel { position: fixed; top: 0; right: 0; height: 100%; width: min(440px, 100%); background: var(--cartao);
+            transform: translateX(100%); transition: transform .25s; z-index: 11; overflow-y: auto; padding: 20px; }
+  #painel.aberto { transform: none; }
+  #painel h2 { margin-top: 0; }
+  .linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+
+  /* Botões e número da quantidade (catálogo e carrinho) */
+  .qtd { display: flex; align-items: center; gap: 8px; }
+  .qtd button { width: 30px; height: 30px; padding: 0; font-size: 1.6rem; line-height: 1; background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+  .qtd span { min-width: 2em; text-align: center; font-size: 1.5rem; font-weight: 600; }
+
+  /* Catálogo: número dentro de um círculo, que fica vermelho quando a quantidade é maior que 0 */
+  .seletor .qtd span {
+    width: 44px; height: 44px; min-width: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent; transition: background .15s, color .15s;
+  }
+  .seletor .qtd span.ativo { background: #d32f2f; color: #fff; }
+
+  .total { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.15rem; padding: 14px 0; }
+  form label { display: block; font-size: .9rem; margin-top: 12px; }
+  form input, form textarea { width: 100%; padding: 10px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; margin-top: 4px; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .acoes { display: grid; gap: 10px; margin-top: 18px; }
+  #aviso { margin-top: 12px; font-size: .92rem; }
+  .produto .foto img[data-grande] { cursor: zoom-in; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 30; padding: 16px; cursor: zoom-out; }
+  #lightbox.aberto { display: flex; }
+  #lightbox img { max-width: min(96vw, 1000px); max-height: 90vh; object-fit: contain; background: #fff; border-radius: var(--raio); }
+  #fechar-imagem { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; padding: 0; font-size: 1.3rem; line-height: 1; border-radius: 50%; }
+  #carrinho-flutuante { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9; padding: 12px 18px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--texto); color: #fff; padding: 12px 20px; border-radius: var(--raio);
+           max-width: calc(100% - 32px); text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 20; }
+  #toast.visivel { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+  .erro { color: #b3261e; } .ok { color: var(--destaque); } .vazio { color: var(--texto-suave); }
+
+  /* Evita zoom por duplo toque nos botões (mobile) */
+  button, .qtd, .seletor {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .qtd button, .qtd span {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Telemóvel: 2 produtos por linha */
+  @media (max-width: 600px) {
+    main { padding: 16px 10px 80px; }
+    .grelha { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .produto .info { padding: 10px; gap: 4px; }
+    .produto h3 { font-size: .95rem; }
+    .produto p {
+      font-size: .82rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .produto .preco { font-size: 1rem; }
+    .seletor { flex-direction: column; align-items: stretch; gap: 6px; }
+    .seletor .qtd { justify-content: space-between; }
+    .seletor .qtd button { width: 40px; height: 40px; }
+    .seletor .qtd span { width: 38px; height: 38px; font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="#" id="seta-voltar" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></a>
+  <h1><a href="#" id="nome-loja"></a></h1>
+  <div class="direita">
+    <button type="button" id="btn-pesquisa" aria-expanded="false" aria-controls="barra-pesquisa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+    </button>
+    <div class="idiomas" role="group" aria-label="Idioma / 语言">
+      <button type="button" data-lang="pt">PT</button>
+      <button type="button" data-lang="zh">中文</button>
+    </div>
+  </div>
+</header>
+
+<div id="barra-pesquisa" hidden>
+  <div class="caixa">
+    <input type="search" id="campo-pesquisa" autocomplete="off" enterkeyhint="search">
+    <button type="button" id="limpar-pesquisa">✕</button>
+  </div>
+</div>
+
+<div id="aviso-wechat" hidden><span id="texto-wechat"></span><button type="button" id="copiar-link"></button></div>
+
+<main>
+  <!-- VISTA 1: página inicial, só com as categorias -->
+  <section id="vista-categorias">
+    <p class="intro" data-i18n="intro"></p>
+    <div class="lista-categorias" id="lista-categorias"></div>
+  </section>
+
+  <!-- VISTA 2: produtos da categoria escolhida -->
+<section id="vista-produtos" hidden>
+  <nav id="filtros">
+    <div class="filtro-linha" id="linha-marcas" hidden><span class="filtro-titulo" data-i18n="marca"></span><div class="chips" id="chips-marcas"></div></div>
+  </nav>
+  <section class="grelha" id="catalogo"></section>
+</section>
+</main>
+
+<div id="lightbox" role="dialog" aria-modal="true">
+  <button type="button" id="fechar-imagem">✕</button>
+  <img id="imagem-grande" alt="">
+</div>
+<button type="button" id="carrinho-flutuante" class="principal"><span data-i18n="carrinho"></span> (<span id="contador2">0</span>)</button>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="fundo-painel"></div>
+<aside id="painel">
+  <button id="fechar-carrinho" style="float:right" data-i18n="fechar"></button>
+  <h2 data-i18n="teuPedido"></h2>
+  <div id="itens"></div>
+  <div class="total"><span data-i18n="total"></span><span id="total">0,00 €</span></div>
+
+  <form id="formulario" novalidate>
+    <label><span data-i18n="nome"></span><input name="nome" required autocomplete="name"></label>
+    <div class="duas">
+      <label><span data-i18n="telefone"></span><input name="telefone" type="tel" required autocomplete="tel"></label>
+      <label><span data-i18n="email"></span><input name="email" type="email" autocomplete="email"></label>
+    </div>
+    <label><span data-i18n="nif"></span><input name="nif" inputmode="numeric" pattern="[0-9]{9}" maxlength="9" required autocomplete="off"></label>
+    <label><span data-i18n="morada"></span><input name="morada" required autocomplete="street-address"></label>
+    <div class="duas">
+      <label><span data-i18n="codigoPostal"></span><input name="codigo_postal" required placeholder="0000-000" autocomplete="postal-code"></label>
+      <label><span data-i18n="localidade"></span><input name="localidade" required autocomplete="address-level2"></label>
+    </div>
+    <label><span data-i18n="notas"></span><textarea name="notas" rows="2"></textarea></label>
+
+    <label style="display:flex; gap:8px; align-items:flex-start">
+      <input type="checkbox" name="rgpd" required style="width:auto; margin-top:4px">
+      <span id="texto-rgpd"></span>
+    </label>
+
+    <div class="acoes">
+      <button type="button" id="enviar-whatsapp" class="principal" data-i18n="btnWhatsapp"></button>
+      <button type="button" id="enviar-email" data-i18n="btnEmail"></button>
+    </div>
+    <div id="aviso" role="status"></div>
+  </form>
+</aside>
+
+<script>
+/* =========================================================
+   1. CONFIGURAÇÃO: preenche estes dados
+   ========================================================= */
+const CONFIG = {
+  nomeLoja: { pt: "Loja Gui", zh: "Gui的店铺" },
+  moeda: "€",
+  whatsapp: "351933157116",              // número com indicativo, sem + nem espaços
+  emailDestino: "afonso123456.pan@gmail.com",
+  esconderCategoriasVazias: false,       // true = a página inicial só mostra categorias que já têm produtos
+  numerarCategorias: true,               // true = mostra 001, 002... antes do nome da categoria
+  mostrarMarcas: false,                  // false = só categorias; true = mostra também o filtro de marcas (Fini, Vidal...)
+  politicaPrivacidade: "#",              // link da tua política de privacidade
+  idiomaPadrao: "zh",                    // "pt" ou "zh" (se o browser do cliente estiver em chinês, usa zh)
+  emailjs: { publicKey: "JzGwRatRN3YqreI7I", serviceId: "service_2ukzov6", templateId: "template_ift9pli" }
+};
+
+/* =========================================================
+   2. DADOS: os produtos e as categorias estão na pasta "dados/"
+   (um ficheiro por categoria + categorias.js). Não precisas de mexer aqui.
+   ========================================================= */
+const PRODUTOS = [];
+function ficheiroEmFalta(el) {
+  console.error("Não foi possível carregar o ficheiro:", el.getAttribute("src"), "- confirma o nome e a pasta (as maiúsculas contam).");
+}
+function codigoDe(c) { return c.codigo || String(CATEGORIAS.indexOf(c)).padStart(2, "0"); }
+function registarProdutos(categoria, lista) {
+  if (typeof CATEGORIAS === "undefined") {
+    if (!registarProdutos.avisou) console.error("CATEGORIAS não está definida: o ficheiro Produtos/categorias.js não carregou ou não começa por: const CATEGORIAS = [");
+    registarProdutos.avisou = true;
+    return;
+  }
+  const cat = CATEGORIAS.find(c => c.id === categoria);
+  if (!cat) console.warn("Categoria desconhecida em registarProdutos:", categoria);
+  else if (!cat.codigo) console.warn("A categoria", categoria, "não tem codigo em categorias.js (a usar a posição na lista)");
+  lista.forEach(p => {
+    const num = p.num !== undefined ? p.num : p.id;   // aceita também o formato antigo, com "id"
+    if (!Number.isInteger(num) || num < 1 || num > 99999999) console.warn("Produto com num inválido em", categoria, p);
+    // ID final (texto, para manter os zeros à esquerda): código da categoria + número com 8 dígitos
+    const id = (cat ? codigoDe(cat) : "XX") + String(num).padStart(8, "0");
+    PRODUTOS.push({ ...p, categoria, num, id });
+  });
+}
+</script>
+
+<!-- Ficheiros de dados (pasta Produtos): a ordem destas linhas é a ordem dos produtos -->
+<script src="logistica/categorias.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/agua_sumo_batidos.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/animais.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/batata_frita_aperitivos.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/bolachas_biscoito.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/bolos_pastelaria.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/brinquedos.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/cafe.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/caldos_noodle.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/cereais.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/chocolate_barras.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/chupa.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/energeticos_isotonicas.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/frutos_secos.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/goluseimas.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/limpeza.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/mercearia_pao.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/outros.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/pastilha.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/perfume_higiene.js" onerror="ficheiroEmFalta(this)"></script>
+<script src="Produtos/rebucado_caramelo.js" onerror="ficheiroEmFalta(this)"></script>
+
+<script src="logistica/Mensagem_whats_email.js"></script>
+
+<script>
+
+/* =========================================================
+   3. TEXTOS DO SITE nas duas línguas (podes editar)
+   ========================================================= */
+const T = {
+  pt: {
+    pesquisar: "Pesquisar", pesquisaPlaceholderInicio: "Pesquisar categorias...", pesquisaPlaceholderCat: "Pesquisar nesta categoria...", semResultadosPesquisa: "Nenhum resultado encontrado.", fecharPesquisa: "Fechar pesquisa",
+    carrinho: "Carrinho", intro: "Escolhe os produtos, preenche a morada e envia-nos o pedido.",
+    fechar: "Fechar", teuPedido: "O teu pedido", total: "Total",
+    nome: "Nome completo *", telefone: "Telemóvel *", email: "Email (opcional)", nif: "NIF *", nifFormato: "O NIF tem 9 dígitos.", morada: "Morada *",
+    codigoPostal: "Código postal *", localidade: "Localidade *", notas: "Notas (opcional)",
+    btnWhatsapp: "Enviar pedido por WhatsApp", btnEmail: "Enviar pedido por email",
+    rgpd: 'Aceito que os meus dados sejam usados para tratar esta encomenda. <a href="{link}" target="_blank">Política de privacidade</a>',
+    wechatTopo: "Estás a ver o site dentro do WeChat, que não consegue abrir o WhatsApp. Toca em “···” no canto superior direito e escolhe “Abrir no navegador”.",
+    copiarLink: "Copiar link", copiado: "Link copiado",
+    wechatWhats: "O WeChat não deixa abrir o WhatsApp. O pedido foi copiado: abre o WhatsApp, cola a mensagem e envia para +{numero}. Também podes abrir o site no navegador ou enviar por email.",
+    voltar: "← Voltar", produtos: "produtos", emBreve: "Em breve",
+    categoria: "Categoria", marca: "Marca", todas: "Todas", semResultados: "Sem produtos nesta seleção.",
+    ampliar: "Clica para ampliar", adicionado: "Adicionado ao carrinho", quantidade: "Quantidade", imagem: "Imagem do produto", adicionar: "Adicionar ao carrinho", cada: "cada",
+    menos: "Menos", mais: "Mais", vazio: "O carrinho está vazio. Adiciona produtos do catálogo.",
+    erroCarrinho: "Adiciona pelo menos um produto ao carrinho.",
+    erroCampos: "Preenche todos os campos obrigatórios, incluindo a morada.",
+    abriuWhats: "Abrimos o WhatsApp. Carrega em enviar para concluir o pedido.",
+    aEnviar: "A enviar...", enviado: "Pedido enviado com sucesso. Entraremos em contacto em breve.",
+    erroEnvio: "Não foi possível enviar. Tenta novamente ou usa o WhatsApp.",
+    abriuEmail: "Abrimos o teu programa de email. Carrega em enviar para concluir."
+  },
+  zh: {
+    pesquisar: "搜索", pesquisaPlaceholderInicio: "搜索分类…", pesquisaPlaceholderCat: "搜索本分类中的商品…", semResultadosPesquisa: "没有找到相关结果。", fecharPesquisa: "关闭搜索",
+    carrinho: "购物车", intro: "请选择商品，填写收货地址，然后把订单发送给我们。",
+    fechar: "关闭", teuPedido: "您的订单", total: "合计",
+    nome: "姓名 *", telefone: "手机号码 *", email: "电子邮箱（选填）", nif: "税号 *", nifFormato: "税号为 9 位数字。", morada: "详细地址 *",
+    codigoPostal: "邮政编码 *", localidade: "城市 *", notas: "备注（选填）",
+    btnWhatsapp: "通过 WhatsApp 发送订单", btnEmail: "通过邮件发送订单",
+    rgpd: '我同意将我的个人信息用于处理本次订单。<a href="{link}" target="_blank">隐私政策</a>',
+    wechatTopo: "您正在微信内打开本页，微信无法直接打开 WhatsApp。请点击右上角“···”，选择“在浏览器中打开”。",
+    copiarLink: "复制链接", copiado: "链接已复制",
+    wechatWhats: "微信无法直接打开 WhatsApp。订单内容已复制：请打开 WhatsApp，粘贴并发送给 +{numero}；也可以在浏览器中打开本页，或改用邮件发送。",
+    voltar: "← 返回", produtos: "件商品", emBreve: "即将上架",
+    categoria: "分类", marca: "品牌", todas: "全部", semResultados: "该分类下暂无商品。",
+    ampliar: "点击放大", adicionado: "已添加到购物车", quantidade: "数量", imagem: "商品图片", adicionar: "加入购物车", cada: "单价",
+    menos: "减少", mais: "增加", vazio: "购物车是空的，请先从商品列表中添加商品。",
+    erroCarrinho: "请至少添加一件商品到购物车。",
+    erroCampos: "请填写所有必填项，包括收货地址。",
+    abriuWhats: "已为您打开 WhatsApp，请点击发送以完成订单。",
+    aEnviar: "发送中…", enviado: "订单已成功发送，我们会尽快与您联系。",
+    erroEnvio: "发送失败，请重试或改用 WhatsApp。",
+    abriuEmail: "已为您打开邮件程序，请点击发送以完成订单。"
+  }
+};
+
+/* =========================================================
+   4. LÓGICA (não precisas de mexer daqui para baixo)
+   ========================================================= */
+const noWeChat = /MicroMessenger/i.test(navigator.userAgent);
+const carrinho = {};
+const $ = (s) => document.querySelector(s);
+const euros = (v) => v.toFixed(2).replace(".", ",") + " " + CONFIG.moeda;
+function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+
+/* Idioma: o que o cliente escolheu da última vez > língua do browser > idiomaPadrao */
+let lang = CONFIG.idiomaPadrao;
+try {
+  const guardado = localStorage.getItem("idioma");
+  if (guardado && T[guardado]) lang = guardado;
+  else if ((navigator.language || "").toLowerCase().startsWith("zh")) lang = "zh";
+} catch (e) {}
+const t = (k) => T[lang][k];
+const txt = (o) => (o && (o[lang] || o.pt || o.zh)) || "";
+
+function aplicarIdioma() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "pt-PT";
+  document.title = txt(CONFIG.nomeLoja);
+  $("#nome-loja").textContent = txt(CONFIG.nomeLoja);
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $("#aviso-wechat").hidden = !noWeChat;
+  $("#texto-wechat").textContent = t("wechatTopo");
+  $("#copiar-link").textContent = t("copiarLink");
+  $("#fechar-imagem").setAttribute("aria-label", t("fechar"));
+  $("#btn-pesquisa").setAttribute("aria-label", t("pesquisar"));
+  $("#limpar-pesquisa").setAttribute("aria-label", t("fecharPesquisa"));
+  $("#lightbox").setAttribute("aria-label", t("ampliar"));
+  $('input[name="nif"]').title = t("nifFormato");
+  $("#texto-rgpd").innerHTML = t("rgpd").replace("{link}", CONFIG.politicaPrivacidade);
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("ativo", b.dataset.lang === lang));
+  aviso("", "");
+  mostrarVista();
+  mostrarCarrinho();
+}
+
+function mudarIdioma(novo) {
+  lang = novo;
+  try { localStorage.setItem("idioma", novo); } catch (e) {}
+  aplicarIdioma();
+}
+
+const filtro = { categoria: null, marca: "todas" };
+let termoPesquisa = "";   // texto da pesquisa; vazio = sem pesquisa
+const normalizar = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+/* Nome do produto: usa sempre o campo "pt", seja qual for o idioma escolhido */
+const nomeProduto = (p) => (p.nome && (p.nome.pt || p.nome.zh)) || "";
+const rotulo = (x) => typeof x === "string" ? x : txt(x);
+
+/* A página está em "#c09" quando estamos na categoria com código 09; sem hash, estamos na página inicial */
+function lerHash() {
+  const m = location.hash.match(/^#c(\d{2})$/);
+  return m ? (CATEGORIAS.find(c => codigoDe(c) === m[1]) || null) : null;
+}
+
+function mostrarCategorias() {
+  const contagem = {};
+  PRODUTOS.forEach(p => { contagem[p.categoria] = (contagem[p.categoria] || 0) + 1; });
+  const q = normalizar(termoPesquisa);
+  const palavras = q.split(/\s+/).filter(Boolean);
+  const visiveis = CATEGORIAS.filter(c => (!CONFIG.esconderCategoriasVazias || contagem[c.id])
+    && (!q || palavras.every(w => normalizar((c.nome.pt || "") + " " + (c.nome.zh || "")).includes(w))));
+  if (!visiveis.length) { $("#lista-categorias").innerHTML = `<p class="vazio" style="grid-column:1/-1">${t("semResultadosPesquisa")}</p>`; return; }
+  $("#lista-categorias").innerHTML = visiveis.map(c => {
+    const n = contagem[c.id] || 0;
+    const foto = c.imagem || (PRODUTOS.find(p => p.categoria === c.id && p.imagem) || {}).imagem || "";
+    const numero = CONFIG.numerarCategorias ? `<span class="num">${String(CATEGORIAS.indexOf(c) + 1).padStart(3, "0")}</span>` : "";
+    return `<a class="cat" href="#c${codigoDe(c)}">
+      <span class="miniatura">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" decoding="async">` : ""}</span>
+      <span class="texto">
+        <span class="titulo">${numero}${esc(rotulo(c.nome))}</span>
+        <span class="contagem">${n ? `${n} ${t("produtos")}` : t("emBreve")}</span>
+      </span>
+    </a>`;
+  }).join("");
+}
+
+function mostrarFiltros() {
+  const chip = (texto, ativo, attrs) => `<button type="button" class="chip${ativo ? " ativo" : ""}" ${attrs}>${esc(texto)}</button>`;
+  const cat = CATEGORIAS.find(c => c.id === filtro.categoria);
+  const linha = $("#linha-marcas");
+  linha.hidden = !CONFIG.mostrarMarcas || !(cat && cat.marcas && cat.marcas.length);
+  $("#chips-marcas").innerHTML = linha.hidden ? "" :
+    chip(t("todas"), filtro.marca === "todas", 'data-marca="todas"')
+    + cat.marcas.map(m => chip(rotulo(m.nome), filtro.marca === m.id, `data-marca="${esc(m.id)}"`)).join("");
+}
+
+function mostrarVista() {
+  const cat = lerHash();
+  filtro.categoria = cat ? cat.id : null;
+  $("#vista-categorias").hidden = !!cat;
+  $("#vista-produtos").hidden = !cat;
+  $("#campo-pesquisa").placeholder = t(cat ? "pesquisaPlaceholderCat" : "pesquisaPlaceholderInicio");
+  /* O cabeçalho mostra o nome da categoria (com seta para voltar) ou o nome da loja */
+  $("#nome-loja").textContent = cat ? rotulo(cat.nome) : txt(CONFIG.nomeLoja);
+  $("#seta-voltar").hidden = !cat;
+  $("#seta-voltar").setAttribute("aria-label", t("voltar").replace(/^[←\s]+/, ""));
+  if (cat) {
+    mostrarFiltros();
+    mostrarCatalogo();
+  } else {
+    mostrarCategorias();
+  }
+}
+
+function mostrarCatalogo() {
+  const q = normalizar(termoPesquisa);
+  const palavras = q.split(/\s+/).filter(Boolean);
+  const lista = PRODUTOS.filter(p =>
+    p.categoria === filtro.categoria &&
+    (filtro.marca === "todas" || p.marca === filtro.marca) &&
+    (!q || palavras.every(w => normalizar(nomeProduto(p) + " " + (p.marca || "")).includes(w))));
+  $("#catalogo").innerHTML = !lista.length
+    ? `<p class="vazio" style="grid-column:1/-1">${t(q ? "semResultadosPesquisa" : "semResultados")}</p>`
+    : lista.map(p => `
+    <article class="produto">
+      <div class="foto">${p.imagem ? `<img src="${esc(p.imagem)}" alt="${esc(nomeProduto(p))}" data-grande="${esc(p.imagem)}" tabindex="0" title="${t("ampliar")}" loading="lazy" decoding="async">` : t("imagem")}</div>
+      <div class="info">
+        <h3>${esc(nomeProduto(p))}</h3>
+        <span class="preco">${euros(p.preco)}</span>
+        <div class="seletor">
+          <span>${t("quantidade")}</span>
+          <div class="qtd">
+            <button type="button" data-qmenos="${p.id}" aria-label="${t("menos")}">−</button>
+            <span id="q-${p.id}" class="${carrinho[p.id] ? "ativo" : ""}">${carrinho[p.id] || 0}</span>
+            <button type="button" data-qmais="${p.id}" aria-label="${t("mais")}">+</button>
+          </div>
+        </div>
+      </div>
+    </article>`).join("");
+}
+
+function linhasCarrinho() {
+  return Object.entries(carrinho).map(([id, qtd]) => {
+    const p = PRODUTOS.find(x => x.id == id);
+    return { ...p, qtd, subtotal: p.preco * qtd };
+  });
+}
+
+function mostrarCarrinho() {
+  const linhas = linhasCarrinho();
+  const total = linhas.reduce((s, l) => s + l.subtotal, 0);
+  const quantidadeTotal = linhas.reduce((s, l) => s + l.qtd, 0);
+  
+  $("#contador2").textContent = quantidadeTotal;
+  $("#total").textContent = euros(total);
+  $("#itens").innerHTML = linhas.length
+    ? linhas.map(l => `
+      <div class="linha">
+        <div><strong>${esc(nomeProduto(l))}</strong><br><small>${t("cada")}: ${euros(l.preco)}</small></div>
+        <div class="qtd">
+          <button type="button" data-menos="${l.id}" aria-label="${t("menos")}">−</button>
+          <span>${l.qtd}</span>
+          <button type="button" data-mais="${l.id}" aria-label="${t("mais")}">+</button>
+        </div>
+      </div>`).join("")
+    : `<p class="vazio">${t("vazio")}</p>`;
+
+  /* Sincroniza os números do catálogo (e a cor vermelha) com o carrinho */
+  document.querySelectorAll("[id^='q-']").forEach(s => {
+    const n = carrinho[s.id.slice(2)] || 0;
+    s.textContent = n;
+    s.classList.toggle("ativo", n > 0);
+  });
+}
+
+function copiarAlternativo(texto) {
+  return new Promise((ok) => {
+    const a = document.createElement("textarea");
+    a.value = texto; a.style.position = "fixed"; a.style.opacity = "0";
+    document.body.appendChild(a); a.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    a.remove(); ok();
+  });
+}
+function copiar(texto) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(texto).catch(() => copiarAlternativo(texto));
+  return copiarAlternativo(texto);
+}
+
+function abrirImagem(src, alt) {
+  $("#imagem-grande").src = src;
+  $("#imagem-grande").alt = alt || "";
+  $("#lightbox").classList.add("aberto");
+  document.body.style.overflow = "hidden";
+}
+function fecharImagem() {
+  $("#lightbox").classList.remove("aberto");
+  document.body.style.overflow = "";
+}
+
+let temporizadorToast;
+function mostrarToast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("visivel");
+  clearTimeout(temporizadorToast);
+  temporizadorToast = setTimeout(() => el.classList.remove("visivel"), 2500);
+}
+
+function abrirPainel(abrir) {
+  $("#painel").classList.toggle("aberto", abrir);
+  $("#fundo-painel").classList.toggle("aberto", abrir);
+}
+
+function aviso(texto, tipo) { const a = $("#aviso"); a.textContent = texto; a.className = tipo || ""; }
+
+function validar() {
+  const form = $("#formulario");
+  if (!linhasCarrinho().length) { aviso(t("erroCarrinho"), "erro"); return null; }
+  if (!form.checkValidity()) { form.reportValidity(); aviso(t("erroCampos"), "erro"); return null; }
+  return Object.fromEntries(new FormData(form));
+}
+
+document.addEventListener("click", (ev) => {
+  const el = ev.target;
+  if (el.id === "copiar-link") copiar(location.href).then(() => { el.textContent = t("copiado"); setTimeout(() => { el.textContent = t("copiarLink"); }, 2000); });
+  if (el.dataset.marca) { filtro.marca = el.dataset.marca; mostrarFiltros(); mostrarCatalogo(); }
+  if (el.dataset.grande) abrirImagem(el.dataset.grande, el.alt);
+  else if (el.closest("#lightbox")) fecharImagem();
+  if (el.dataset.qmais || el.dataset.qmenos) {
+    const id = el.dataset.qmais || el.dataset.qmenos;
+    if (el.dataset.qmais) carrinho[id] = Math.min(99, (carrinho[id] || 0) + 1);
+    else if (carrinho[id] && --carrinho[id] <= 0) delete carrinho[id];
+    mostrarCarrinho();
+  }
+  if (el.dataset.mais)  { carrinho[el.dataset.mais]++; mostrarCarrinho(); }
+  if (el.dataset.menos) { if (--carrinho[el.dataset.menos] <= 0) delete carrinho[el.dataset.menos]; mostrarCarrinho(); }
+  if (el.dataset.lang)  { mudarIdioma(el.dataset.lang); }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") { fecharImagem(); if (!$("#barra-pesquisa").hidden) abrirPesquisa(false); }
+  if (ev.key === "Enter" && ev.target.dataset && ev.target.dataset.grande) abrirImagem(ev.target.dataset.grande, ev.target.alt);
+});
+
+/* Pesquisa: a lupa abre/fecha a barra; escrever filtra todos os produtos de todas as categorias */
+function abrirPesquisa(abrir) {
+  $("#barra-pesquisa").hidden = !abrir;
+  $("#btn-pesquisa").setAttribute("aria-expanded", abrir ? "true" : "false");
+  if (abrir) {
+    $("#campo-pesquisa").focus();
+  } else {
+    $("#campo-pesquisa").value = "";
+    if (termoPesquisa) { termoPesquisa = ""; mostrarVista(); }
+  }
+}
+$("#btn-pesquisa").onclick = () => abrirPesquisa($("#barra-pesquisa").hidden);
+$("#limpar-pesquisa").onclick = () => abrirPesquisa(false);
+$("#campo-pesquisa").addEventListener("input", (ev) => {
+  termoPesquisa = ev.target.value.trim();
+  mostrarVista();
+  window.scrollTo(0, 0);
+});
+$("#campo-pesquisa").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") ev.target.blur();   // fecha o teclado no telemóvel
+});
+
+$("#carrinho-flutuante").onclick = () => abrirPainel(true);
+$("#fechar-carrinho").onclick = () => abrirPainel(false);
+$("#fundo-painel").onclick = () => abrirPainel(false);
+$("#enviar-whatsapp").onclick = enviarWhatsApp;
+$("#enviar-email").onclick = enviarEmail;
+
+function verificarDados() {
+  const vistos = new Set();
+  PRODUTOS.forEach(p => {
+    if (vistos.has(p.id)) console.warn("ID repetido:", p.id, nomeProduto(p));
+    vistos.add(p.id);
+    if (!CATEGORIAS.some(c => c.id === p.categoria)) console.warn("Categoria desconhecida:", p.categoria, "(produto", p.id + ")");
+  });
+}
+
+if (typeof CATEGORIAS === "undefined") {
+  document.body.insertAdjacentHTML("afterbegin",
+    '<div style="background:#b3261e;color:#fff;padding:12px 20px;font:15px/1.4 sans-serif">Erro: não foi possível carregar Produtos/categorias.js. Abre a consola (F12) para ver o motivo.</div>');
+  throw new Error("CATEGORIAS não está definida (Produtos/categorias.js não carregou)");
+}
+
+// Ao entrar numa categoria (ou voltar), muda a vista e sobe ao topo. O botão "voltar" do telemóvel também funciona.
+window.addEventListener("hashchange", () => { filtro.marca = "todas"; if (termoPesquisa || !$("#barra-pesquisa").hidden) { termoPesquisa = ""; $("#campo-pesquisa").value = ""; abrirPesquisa(false); } mostrarVista(); window.scrollTo(0, 0); });
+
+verificarDados();
+aplicarIdioma();
+
+/* Bloqueia o zoom por duplo toque nos botões, mas mantém os dois cliques */
+let ultimoToque = 0;
+document.addEventListener("touchend", (ev) => {
+  const agora = Date.now();
+  const botao = ev.target.closest("button");
+  if (botao && agora - ultimoToque < 400) {
+    ev.preventDefault();   // impede o zoom (e o clique automático)
+    botao.click();         // por isso fazemos o clique manualmente
+  }
+  ultimoToque = agora;
+}, { passive: false });
+</script>
+</body>
+</html>
