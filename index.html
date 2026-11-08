@@ -35,10 +35,20 @@
   #limpar-pesquisa { width: 40px; height: 40px; padding: 0; border-radius: 50%; flex: none; }
   button { font: inherit; cursor: pointer; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); padding: 10px 16px; }
   button.principal { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+  
   .idiomas { display: flex; border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
   .idiomas button { border: 0; border-radius: 0; padding: 8px 12px; }
   .idiomas button.ativo { background: var(--destaque); color: var(--destaque-texto); }
   button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #7fb3a1; outline-offset: 2px; }
+  
+  #manutencao { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.6); }
+  #manutencao[hidden] { display: none; }
+  #manutencao .caixa-manutencao { background: var(--cartao); color: var(--texto); width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  #manutencao .icone { font-size: 2.4rem; line-height: 1; margin-bottom: 8px; }
+  #manutencao h2 { margin: 0 0 6px; font-size: 1.3rem; }
+  #manutencao p { margin: 0 0 8px; line-height: 1.5; }
+  #manutencao hr { border: 0; border-top: 1px solid var(--borda); margin: 18px 0; }
+  
   #aviso-wechat { background: #fff3cd; color: #5c4400; padding: 10px 20px; font-size: .92rem; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   #aviso-wechat[hidden] { display: none; }
   #aviso-wechat button { padding: 6px 12px; }
@@ -170,6 +180,19 @@
   </div>
 </div>
 
+<div id="manutencao" role="alertdialog" aria-modal="true" aria-labelledby="manutencao-titulo-en" hidden>
+  <div class="caixa-manutencao">
+    <div class="icone" aria-hidden="true">🛠️</div>
+    <h2 id="manutencao-titulo-en">Site under maintenance</h2>
+    <p>We're currently making some improvements to our website. We'll be back soon.<br>Thank you for your patience and understanding.</p>
+    <p id="manutencao-regresso-en" hidden></p>
+    <hr>
+    <h2>网站维护中</h2>
+    <p>我们正在对网站进行升级维护，很快就会恢复正常。<br>感谢您的耐心等待与理解。</p>
+    <p id="manutencao-regresso-zh" hidden></p>
+  </div>
+</div>
+
 <div id="aviso-wechat" hidden><span id="texto-wechat"></span><button type="button" id="copiar-link"></button></div>
 
 <main>
@@ -241,10 +264,24 @@ const CONFIG = {
   numerarCategorias: true,               // true = mostra 001, 002... antes do nome da categoria
   mostrarMarcas: false,                  // false = só categorias; true = mostra também o filtro de marcas (Fini, Vidal...)
   politicaPrivacidade: "#",              // link da tua política de privacidade
+  manutencao: true,        // true = mostra o pop-up e bloqueia o site; false = site normal
+  manutencaoRegresso: "",  // opcional, ex.: "15/11/2026"
   idiomaPadrao: "zh",                    // "pt" ou "zh" (se o browser do cliente estiver em chinês, usa zh)
   emailjs: { publicKey: "JzGwRatRN3YqreI7I", serviceId: "service_2ukzov6", templateId: "template_ift9pli" }
 };
 
+(function () {
+  if (!CONFIG.manutencao) return;          // se estiver false, não faz nada
+  const caixa = document.getElementById("manutencao");
+  if (CONFIG.manutencaoRegresso) {         // só mostra a data se a preencheres
+    const en = document.getElementById("manutencao-regresso-en");
+    const zh = document.getElementById("manutencao-regresso-zh");
+    en.textContent = "Expected back on: " + CONFIG.manutencaoRegresso; en.hidden = false;
+    zh.textContent = "预计恢复时间：" + CONFIG.manutencaoRegresso; zh.hidden = false;
+  }
+  caixa.hidden = false;                    // mostra o pop-up
+  document.body.style.overflow = "hidden"; // impede de fazer scroll na página por trás
+})();
 /* =========================================================
    2. DADOS: os produtos e as categorias estão na pasta "dados/"
    (um ficheiro por categoria + categorias.js). Não precisas de mexer aqui.
