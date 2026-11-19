@@ -13,10 +13,10 @@ registarProdutos("OUTROS", [
     nome: { pt: "Nome do produto", zh: "商品名称" },
     descricao: { pt: "Descrição do produto.", zh: "商品描述。" } },
   */
-   { id: 1108, categoria: "OUTROS", marca: "San Ignacio", preco: 10.00, imagem: "imagens/CACEROLA CON TAPA SAN IGNACIO.jpeg",
+   { id: 1, categoria: "OUTROS", marca: "San Ignacio", preco: 10.00, imagem: "imagens/CACEROLA CON TAPA SAN IGNACIO.jpeg",
     nome: { pt: "CACEROLA CON TAPA 20*2.2L SAN IGNACIO", zh: "CACEROLA CON TAPA SAN IGNACIO" },
     descricao: { pt: "Descrição do produto.", zh: "商品描述。" } },
-  { id: 1109, categoria: "OUTROS", marca: "San Ignacio", preco: 10.00, imagem: "imagens/CAZO SAN IGNACIO.jpeg",
+  { id: 2, categoria: "OUTROS", marca: "San Ignacio", preco: 10.00, imagem: "imagens/CAZO SAN IGNACIO.jpeg",
     nome: { pt: "CAZO 16 CM SAN IGNACIO", zh: "CAZO SAN IGNACIO" },
     descricao: { pt: "Descrição do produto.", zh: "商品描述。" } },
 
